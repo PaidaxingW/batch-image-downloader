@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Fatkun PDX 电商图片下载</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      padding: 12px;
+      width: 420px;
+      margin: 0;
+      background: #f5f5f5;
+      font-size: 14px;
+      color: #333;
+    }
+    h3 { margin: 0 0 10px 0; font-size: 16px; color: #333; }
+    .row { margin: 8px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row label { font-size: 13px; color: #555; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    input[type="number"] {
+      width: 60px; padding: 4px 6px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px;
+    }
+    input[type="range"] { flex: 1; min-width: 80px; }
+    input[type="checkbox"] { cursor: pointer; }
+    button {
+      background: #1890ff; color: white; border: none; padding: 8px 12px;
+      border-radius: 4px; cursor: pointer; font-size: 13px; flex: 1;
+    }
+    button:hover { background: #40a9ff; }
+    button:disabled { background: #d9d9d9; cursor: not-allowed; }
+    button.primary { background: #52c41a; }
+    button.primary:hover { background: #73d13d; }
+    button.small { flex: 0; padding: 6px 10px; font-size: 12px; }
+    #status { font-weight: 600; color: #1890ff; }
+    #imageCount { font-weight: 600; color: #1890ff; }
+    #previewArea {
+      max-height: 420px; overflow-y: auto; margin-top: 10px; border: 1px solid #e8e8e8;
+      border-radius: 4px; background: white; padding: 6px; user-select: none; position: relative;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    }
+    .grid-item {
+      position: relative; border: 2px solid transparent; border-radius: 4px; overflow: hidden;
+      cursor: pointer; aspect-ratio: 1; background: #f0f0f0; display: flex;
+      align-items: center; justify-content: center; transition: border-color 0.2s;
+    }
+    .grid-item.selected { border-color: #1890ff; }
+    .grid-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .grid-item .check {
+      position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
+      background: rgba(255,255,255,0.85); border-radius: 3px; display: flex;
+      align-items: center; justify-content: center; font-size: 14px; pointer-events: none;
+    }
+    .grid-item.selected .check { background: #1890ff; color: white; }
+    .filter-bar {
+      display: flex; flex-direction: column; gap: 6px; margin: 8px 0;
+      padding: 8px; background: white; border-radius: 4px; border: 1px solid #e8e8e8;
+    }
+    .filter-row { display: flex; align-items: center; gap: 8px; }
+    .selected-count { font-size: 12px; color: #888; margin-top: 4px; }
+    .marquee {
+      position: absolute; border: 1px dashed #1890ff; background: rgba(24,144,255,0.1);
+      pointer-events: none; z-index: 999; display: none;
+    }
+  </style>
+</head>
+<body>
+  <h3>Fatkun PDX 电商图片下载</h3>
+  <div class="row">状态: <span id="status">就绪</span></div>
+  <div class="row">发现图片: <span id="imageCount">0</span> 张</div>
+
+  <div class="row">
+    <button id="extractBtn">提取图片</button>
+    <button id="downloadBtn" disabled>下载选中 (<span id="selectedCount">0</span>)</button>
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-row">
+      <label>最小宽度: <input type="number" id="minWidth" value="50" min="0"></label>
+      <label>最小高度: <input type="number" id="minHeight" value="50" min="0"></label>
+    </div>
+    <div class="filter-row">
+      <label>宽度: <input type="range" id="widthSlider" min="0" max="2000" value="0"></label>
+      <span id="widthValue">≥0</span>
+    </div>
+    <div class="filter-row">
+      <label>高度: <input type="range" id="heightSlider" min="0" max="2000" value="0"></label>
+      <span id="heightValue">≥0</span>
+    </div>
+    <div class="filter-row">
+      <label><input type="checkbox" id="fmtJpg" checked value="jpg"> JPG</label>
+      <label><input type="checkbox" id="fmtPng" checked value="png"> PNG</label>
+      <label><input type="checkbox" id="fmtWebp" checked value="webp"> WebP</label>
+    </div>
+    <div class="filter-row">
+      <button class="small" id="selectAllBtn">全选</button>
+      <button class="small" id="invertBtn">反选</button>
+      <button class="small" id="clearBtn">清除</button>
+      <label style="margin-left:auto"><input type="checkbox" id="convertWebp"> WebP→JPG</label>
+    </div>
+    <div class="selected-count" id="filterInfo">显示 0 张，选中 0 张</div>
+  </div>
+
+  <div id="previewArea">
+    <div class="grid" id="grid"></div>
+    <div class="marquee" id="marquee"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
