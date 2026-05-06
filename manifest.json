@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "批量图片下载器",
-  "version": "1.1.0",
-  "description": "批量提取并下载网页中的图片，支持跨电商平台使用",
+  "name": "Fatkun PDX 电商图片下载",
+  "version": "2.0.0",
+  "description": "瀑布流展示、批量下载电商图片，支持淘宝/京东/1688等平台原图提取",
   "permissions": [
     "activeTab",
     "scripting",

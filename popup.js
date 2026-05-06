@@ -74,7 +74,6 @@
 
   function updateSelectionInfo() {
     el('selectedCount').textContent = selectedIndexes.size;
-    el('filterInfo').textContent = el('filterInfo').textContent.split('，')[0] + `，选中 ${selectedIndexes.size} 张`;
   }
 
   function getSelectedImages() {
@@ -181,7 +180,7 @@
         const itemLeft = rect.left - parentRect.left + $preview().scrollLeft;
         const itemTop = rect.top - parentRect.top + $preview().scrollTop;
         const inBox = itemLeft < left + width && itemLeft + rect.width > left &&
-                    itemTop < top + height && itemTop + rect.height > top;
+                          itemTop < top + height && itemTop + rect.height > top;
         if (inBox) {
           item.classList.add('selected');
           selectedIndexes.add(parseInt(item.dataset.index));

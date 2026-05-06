@@ -22,8 +22,8 @@ function enhanceImageUrl(url) {
     { regex: /(.*)\.l\.(jpg|jpeg|png|webp)/i, replacement: '$1.$2' },
     { regex: /(.*)_\d+x\d+(\.\w+)$/i, replacement: '$1$2' },
     { regex: /(.*)\.\d+x\d+(\.\w+)$/i, replacement: '$1$2' },
-    { regex: /(.*)!q\d+\.(jpg|jpeg|png|webp)/i, replacement: '$1.$2' },
-    { regex: /(.*)!.*\.(jpg|jpeg|png|webp)/i, replacement: '$1.$2' }
+    { regex: /(.*)!q\d+(\.\w+)$/i, replacement: '$1$2' },
+    { regex: /(.*)!.*(\.\w+)$/i, replacement: '$1$2' }
   ];
 
   for (const p of patterns) {
