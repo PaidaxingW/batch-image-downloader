@@ -1,280 +1,209 @@
 (function () {
+  const PREVIEW_SIZE = 120;
   let allImages = [];
   let selectedIndexes = new Set();
 
-  function el(id) { return document.getElementById(id); }
-  function $grid() { return el('grid'); }
-  function $preview() { return el('previewArea'); }
+  function el(id) {
+    return document.getElementById(id);
+  }
 
-  function renderGrid() {
+  function formatSize(w, h) {
+    if (!w || !h) return '未知';
+    return `${w}×${h}`;
+  }
+
+  function filterImages(images) {
     const minW = parseInt(el('minWidth').value) || 0;
     const minH = parseInt(el('minHeight').value) || 0;
-    const wVal = parseInt(el('widthSlider').value) || 0;
-    const hVal = parseInt(el('heightSlider').value) || 0;
-    const allowJpg = el('fmtJpg').checked;
-    const allowPng = el('fmtPng').checked;
-    const allowWebp = el('fmtWebp').checked;
+    const minTotalW = parseInt(el('widthSlider').value) || 0;
+    const minTotalH = parseInt(el('heightSlider').value) || 0;
+    const showJpg = el('fmtJpg').checked;
+    const showPng = el('fmtPng').checked;
+    const showWebp = el('fmtWebp').checked;
 
-    const filtered = allImages.filter(img => {
-      if (img.width < minW || img.height < minH) return false;
-      if (wVal > 0 && img.width < wVal) return false;
-      if (hVal > 0 && img.height < hVal) return false;
-      if (img.ext === 'jpg' || img.ext === 'jpeg') { if (!allowJpg) return false; }
-      else if (img.ext === 'png') { if (!allowPng) return false; }
-      else if (img.ext === 'webp') { if (!allowWebp) return false; }
+    return images.filter(img => {
+      const w = img.width || 0;
+      const h = img.height || 0;
+      if (w < minW || h < minH) return false;
+      if (w < minTotalW || h < minTotalH) return false;
+      const ext = img.url.split('.').pop().split('?')[0].toLowerCase();
+      if (ext === 'jpg' || ext === 'jpeg') return showJpg;
+      if (ext === 'png') return showPng;
+      if (ext === 'webp') return showWebp;
       return true;
     });
+  }
 
-    const grid = $grid();
+  function renderImages(images) {
+    const grid = el('grid');
     grid.innerHTML = '';
-    filtered.forEach((img, displayIdx) => {
+
+    if (images.length === 0) {
+      grid.innerHTML = '<div class="empty" style="grid-column:1/-1;text-align:center;padding:20px;color:#999;">没有找到图片</div>';
+      updateFilterInfo();
+      return;
+    }
+
+    images.forEach((img, index) => {
       const item = document.createElement('div');
-      item.className = 'grid-item' + (selectedIndexes.has(img.index) ? ' selected' : '');
-      item.dataset.index = img.index;
-
-      const im = document.createElement('img');
-      im.src = img.src;
-      im.alt = img.alt || '';
-      im.loading = 'lazy';
-      item.appendChild(im);
-
-      const check = document.createElement('div');
-      check.className = 'check';
-      check.textContent = selectedIndexes.has(img.index) ? '✓' : '';
-      item.appendChild(check);
-
-      item.addEventListener('click', (e) => {
-        if (e.shiftKey) {
-          toggleSelect(img.index);
+      item.className = 'grid-item';
+      if (selectedIndexes.has(index)) item.classList.add('selected');
+      item.dataset.index = index;
+      item.innerHTML = `
+        <img src="${img.url}" alt="${img.alt || ''}" loading="lazy" />
+        <div class="check">${selectedIndexes.has(index) ? '✓' : ''}</div>
+      `;
+      item.addEventListener('click', () => {
+        if (selectedIndexes.has(index)) {
+          selectedIndexes.delete(index);
+          item.classList.remove('selected');
+          item.querySelector('.check').textContent = '';
         } else {
-          if (selectedIndexes.has(img.index)) {
-            selectedIndexes.delete(img.index);
-          } else {
-            selectedIndexes.add(img.index);
-          }
-          renderGrid();
-          updateSelectionInfo();
+          selectedIndexes.add(index);
+          item.classList.add('selected');
+          item.querySelector('.check').textContent = '✓';
         }
+        updateSelectedCount();
       });
-
       grid.appendChild(item);
     });
 
+    updateFilterInfo();
+  }
+
+  function updateFilterInfo() {
+    const filtered = filterImages(allImages);
     el('filterInfo').textContent = `显示 ${filtered.length} 张，选中 ${selectedIndexes.size} 张`;
+  }
+
+  function updateSelectedCount() {
     el('selectedCount').textContent = selectedIndexes.size;
+    el('downloadBtn').disabled = selectedIndexes.size === 0;
   }
 
-  function toggleSelect(index) {
-    if (selectedIndexes.has(index)) {
-      selectedIndexes.delete(index);
-    } else {
-      selectedIndexes.add(index);
-    }
+  function getSelectedUrls() {
+    return Array.from(selectedIndexes).map(i => allImages[i].url);
   }
 
-  function updateSelectionInfo() {
-    el('selectedCount').textContent = selectedIndexes.size;
+  function downloadImages(urls) {
+    if (urls.length === 0) return;
+    let count = 0;
+    urls.forEach((url, idx) => {
+      const filename = url.split('/').pop().split('?')[0] || `img_${Date.now()}_${idx}`;
+      chrome.downloads.download({
+        url: url,
+        filename: 'Fatkun/' + filename,
+        saveAs: false
+      }, () => {
+        count++;
+        if (count === urls.length) {
+          el('status').textContent = `已下载 ${count} 张图片`;
+        }
+      });
+    });
   }
 
-  function getSelectedImages() {
-    return allImages.filter(img => selectedIndexes.has(img.index));
+  function applyFilters() {
+    const filtered = filterImages(allImages);
+    renderImages(filtered);
   }
 
-  function downloadSelected() {
-    const imgs = getSelectedImages();
-    if (imgs.length === 0) return;
+  document.addEventListener('DOMContentLoaded', () => {
+    function loadImages() {
+      el('status').textContent = '正在扫描...';
+      el('grid').innerHTML = '';
+      allImages = [];
+      selectedIndexes.clear();
 
-    const convertWebp = el('convertWebp').checked;
-    el('status').textContent = '下载中...';
-    el('downloadBtn').disabled = true;
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (tabs.length === 0) {
+          el('status').textContent = '无法获取标签页';
+          return;
+        }
 
-    let completed = 0;
-    imgs.forEach((img, i) => {
-      let url = img.src;
-      const ext = convertWebp && img.ext === 'webp' ? 'jpg' : img.ext;
-      const baseName = `image_${(i + 1).toString().padStart(2, '0')}.${ext}`;
-      const folder = document.title || 'download';
-      const filename = `${folder}/${baseName}`;
-
-      if (convertWebp && img.ext === 'webp') {
-        convertWebpToJpg(url, (jpgBlob) => {
-          const blobUrl = URL.createObjectURL(jpgBlob);
-          chrome.downloads.download({
-            url: blobUrl,
-            filename: filename,
-            conflictAction: 'uniquify'
-          }, () => {
-            URL.revokeObjectURL(blobUrl);
-            completed++;
-            if (completed === imgs.length) {
-              el('status').textContent = '下载完成';
-              el('downloadBtn').disabled = false;
+        chrome.scripting.executeScript({
+          target: { tabId: tabs[0].id },
+          files: ['content.js']
+        }, () => {
+          chrome.tabs.sendMessage(tabs[0].id, { action: 'getImages' }, (response) => {
+            if (response && response.success) {
+              allImages = response.images;
+              el('imageCount').textContent = allImages.length;
+              const filtered = filterImages(allImages);
+              renderImages(filtered);
+              el('status').textContent = `找到 ${allImages.length} 张图片`;
+            } else {
+              el('status').textContent = '扫描失败';
+              el('grid').innerHTML = '<div class="empty" style="grid-column:1/-1;text-align:center;padding:20px;color:#f00;">扫描失败，请刷新页面重试</div>';
             }
           });
         });
-      } else {
-        chrome.downloads.download({
-          url: url,
-          filename: filename,
-          conflictAction: 'uniquify'
-        }, () => {
-          completed++;
-          if (completed === imgs.length) {
-            el('status').textContent = '下载完成';
-            el('downloadBtn').disabled = false;
-          }
-        });
-      }
+      });
+    }
+
+    loadImages();
+
+    el('extractBtn').addEventListener('click', loadImages);
+
+    el('minWidth').addEventListener('input', applyFilters);
+    el('minHeight').addEventListener('input', applyFilters);
+    el('widthSlider').addEventListener('input', () => {
+      el('widthValue').textContent = '≥' + el('widthSlider').value;
+      applyFilters();
     });
-  }
-
-  function convertWebpToJpg(webpUrl, callback) {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
-      canvas.toBlob(blob => {
-        callback(blob);
-      }, 'image/jpeg', 0.92);
-    };
-    img.src = webpUrl;
-  }
-
-  let isSelecting = false;
-  let selectionStart = { x: 0, y: 0 };
-  let $marquee = null;
-
-  function initMarquee() {
-    $marquee = el('marquee');
-    $preview().addEventListener('mousedown', (e) => {
-      if (e.target.closest('.grid-item')) return;
-      isSelecting = true;
-      selectionStart = { x: e.clientX, y: e.clientY + $preview().scrollTop };
-      $marquee.style.left = e.clientX + 'px';
-      $marquee.style.top = e.clientY + 'px';
-      $marquee.style.width = '0px';
-      $marquee.style.height = '0px';
-      $marquee.style.display = 'block';
+    el('heightSlider').addEventListener('input', () => {
+      el('heightValue').textContent = '≥' + el('heightSlider').value;
+      applyFilters();
     });
+    el('fmtJpg').addEventListener('change', applyFilters);
+    el('fmtPng').addEventListener('change', applyFilters);
+    el('fmtWebp').addEventListener('change', applyFilters);
 
-    document.addEventListener('mousemove', (e) => {
-      if (!isSelecting) return;
-      const currentX = e.clientX;
-      const currentY = e.clientY + $preview().scrollTop;
-      const left = Math.min(currentX, selectionStart.x);
-      const top = Math.min(currentY, selectionStart.y);
-      const width = Math.abs(currentX - selectionStart.x);
-      const height = Math.abs(currentY - selectionStart.y);
-      $marquee.style.left = left + 'px';
-      $marquee.style.top = top + 'px';
-      $marquee.style.width = width + 'px';
-      $marquee.style.height = height + 'px';
-
+    el('selectAllBtn').addEventListener('click', () => {
       document.querySelectorAll('.grid-item').forEach(item => {
-        const rect = item.getBoundingClientRect();
-        const parentRect = $preview().getBoundingClientRect();
-        const itemLeft = rect.left - parentRect.left + $preview().scrollLeft;
-        const itemTop = rect.top - parentRect.top + $preview().scrollTop;
-        const inBox = itemLeft < left + width && itemLeft + rect.width > left &&
-                          itemTop < top + height && itemTop + rect.height > top;
-        if (inBox) {
+        const idx = parseInt(item.dataset.index);
+        if (!selectedIndexes.has(idx)) {
+          selectedIndexes.add(idx);
           item.classList.add('selected');
-          selectedIndexes.add(parseInt(item.dataset.index));
+          item.querySelector('.check').textContent = '✓';
         }
       });
-      updateSelectionInfo();
+      updateSelectedCount();
     });
 
-    document.addEventListener('mouseup', () => {
-      if (!isSelecting) return;
-      isSelecting = false;
-      $marquee.style.display = 'none';
-      renderGrid();
+    el('invertBtn').addEventListener('click', () => {
+      document.querySelectorAll('.grid-item').forEach(item => {
+        const idx = parseInt(item.dataset.index);
+        if (selectedIndexes.has(idx)) {
+          selectedIndexes.delete(idx);
+          item.classList.remove('selected');
+          item.querySelector('.check').textContent = '';
+        } else {
+          selectedIndexes.add(idx);
+          item.classList.add('selected');
+          item.querySelector('.check').textContent = '✓';
+        }
+      });
+      updateSelectedCount();
     });
-  }
 
-  el('extractBtn').addEventListener('click', () => {
-    el('status').textContent = '提取中...';
-    el('extractBtn').disabled = true;
+    el('clearBtn').addEventListener('click', () => {
+      selectedIndexes.clear();
+      document.querySelectorAll('.grid-item').forEach(item => {
+        item.classList.remove('selected');
+        item.querySelector('.check').textContent = '';
+      });
+      updateSelectedCount();
+    });
 
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (!tabs || tabs.length === 0) {
-        el('status').textContent = '错误：未找到活动标签页';
-        el('extractBtn').disabled = false;
+    el('downloadBtn').addEventListener('click', () => {
+      const urls = getSelectedUrls();
+      if (urls.length === 0) {
+        el('status').textContent = '请先选择图片';
         return;
       }
-
-      chrome.scripting.executeScript({
-        target: { tabId: tabs[0].id },
-        files: ['content.js']
-      }, () => {
-        chrome.tabs.sendMessage(tabs[0].id, { action: 'extract' }, (response) => {
-          if (chrome.runtime.lastError) {
-            el('status').textContent = '错误：无法连接页面';
-            el('extractBtn').disabled = false;
-            return;
-          }
-
-          if (response && response.success) {
-            allImages = response.images;
-            selectedIndexes.clear();
-            el('imageCount').textContent = allImages.length;
-            el('status').textContent = '提取完成';
-            renderGrid();
-          } else {
-            el('status').textContent = '提取失败';
-          }
-          el('extractBtn').disabled = false;
-        });
-      });
+      el('status').textContent = `正在下载 ${urls.length} 张...`;
+      downloadImages(urls);
     });
   });
-
-  el('downloadBtn').addEventListener('click', downloadSelected);
-
-  el('selectAllBtn').addEventListener('click', () => {
-    allImages.forEach(img => selectedIndexes.add(img.index));
-    renderGrid();
-    updateSelectionInfo();
-  });
-
-  el('invertBtn').addEventListener('click', () => {
-    const newSet = new Set();
-    allImages.forEach(img => {
-      if (!selectedIndexes.has(img.index)) newSet.add(img.index);
-    });
-    selectedIndexes = newSet;
-    renderGrid();
-    updateSelectionInfo();
-  });
-
-  el('clearBtn').addEventListener('click', () => {
-    selectedIndexes.clear();
-    renderGrid();
-    updateSelectionInfo();
-  });
-
-  ['minWidth', 'minHeight'].forEach(id => {
-    el(id).addEventListener('input', renderGrid);
-  });
-
-  el('widthSlider').addEventListener('input', (e) => {
-    el('widthValue').textContent = '≥' + e.target.value;
-    renderGrid();
-  });
-
-  el('heightSlider').addEventListener('input', (e) => {
-    el('heightValue').textContent = '≥' + e.target.value;
-    renderGrid();
-  });
-
-  ['fmtJpg', 'fmtPng', 'fmtWebp'].forEach(id => {
-    el(id).addEventListener('change', renderGrid);
-  });
-
-  initMarquee();
 })();
